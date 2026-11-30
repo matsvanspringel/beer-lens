@@ -1,0 +1,112 @@
+[
+  {
+    "id": "duvel",
+    "name": "Duvel",
+    "brewery": "Duvel Moortgat",
+    "style": "Belgian Strong Golden Ale",
+    "abv": 8.5,
+    "color": "#E8C251",
+    "colorName": "Goudblond",
+    "description": "Fris, droog en krachtig goudblond bier met een fijne hopbitterheid en veel koolzuur.",
+    "flavorProfile": { "bitter": 3, "sweet": 2, "sour": 0, "fruity": 3, "malty": 2, "hoppy": 3 }
+  },
+  {
+    "id": "westmalle_tripel",
+    "name": "Westmalle Tripel",
+    "brewery": "Abdij Westmalle",
+    "style": "Tripel",
+    "abv": 9.5,
+    "color": "#E2B13C",
+    "colorName": "Goudgeel",
+    "description": "De klassieke trappistentripel: kruidig, fruitig en verrassend droog in de afdronk.",
+    "flavorProfile": { "bitter": 3, "sweet": 2, "sour": 0, "fruity": 3, "malty": 3, "hoppy": 3 }
+  },
+  {
+    "id": "chimay_blauw",
+    "name": "Chimay Blauw",
+    "brewery": "Abdij van Scourmont",
+    "style": "Belgian Strong Dark Ale",
+    "abv": 9.0,
+    "color": "#4A2414",
+    "colorName": "Donkerbruin",
+    "description": "Donker trappistenbier met tonen van karamel, gedroogd fruit en een warme afdronk.",
+    "flavorProfile": { "bitter": 2, "sweet": 3, "sour": 0, "fruity": 3, "malty": 5, "hoppy": 1 }
+  },
+  {
+    "id": "orval",
+    "name": "Orval",
+    "brewery": "Abdij Notre-Dame d'Orval",
+    "style": "Belgian Pale Ale (Brett)",
+    "abv": 6.2,
+    "color": "#D98C3A",
+    "colorName": "Oranje-amber",
+    "description": "Droog gehopt amberbier met Brettanomyces: aards, bitter en elk jaar wat anders.",
+    "flavorProfile": { "bitter": 4, "sweet": 1, "sour": 2, "fruity": 2, "malty": 2, "hoppy": 4 }
+  },
+  {
+    "id": "rochefort_10",
+    "name": "Rochefort 10",
+    "brewery": "Abdij Notre-Dame de Saint-Rémy",
+    "style": "Quadrupel",
+    "abv": 11.3,
+    "color": "#3B1E12",
+    "colorName": "Donkerbruin",
+    "description": "Krachtige quadrupel vol rozijnen, pruimen, chocolade en een lange warme afdronk.",
+    "flavorProfile": { "bitter": 2, "sweet": 4, "sour": 0, "fruity": 4, "malty": 5, "hoppy": 1 }
+  },
+  {
+    "id": "la_chouffe",
+    "name": "La Chouffe",
+    "brewery": "Brasserie d'Achouffe",
+    "style": "Belgian Strong Golden Ale",
+    "abv": 8.0,
+    "color": "#E5A93B",
+    "colorName": "Troebel blond",
+    "description": "Ongefilterd blond bier met koriander: fruitig, kruidig en licht hoppig.",
+    "flavorProfile": { "bitter": 2, "sweet": 3, "sour": 1, "fruity": 4, "malty": 2, "hoppy": 2 }
+  },
+  {
+    "id": "leffe_blond",
+    "name": "Leffe Blond",
+    "brewery": "Abdij van Leffe (AB InBev)",
+    "style": "Abdijbier Blond",
+    "abv": 6.6,
+    "color": "#DFA436",
+    "colorName": "Amberblond",
+    "description": "Zacht en moutig abdijbier met hints van vanille en kruidnagel.",
+    "flavorProfile": { "bitter": 1, "sweet": 4, "sour": 0, "fruity": 2, "malty": 3, "hoppy": 1 }
+  },
+  {
+    "id": "kwak",
+    "name": "Pauwel Kwak",
+    "brewery": "Brouwerij Bosteels",
+    "style": "Belgian Strong Amber Ale",
+    "abv": 8.4,
+    "color": "#B5651D",
+    "colorName": "Koperamber",
+    "description": "Amberkleurig bier met karamel, banaan en een zoete, volle body.",
+    "flavorProfile": { "bitter": 1, "sweet": 4, "sour": 0, "fruity": 3, "malty": 4, "hoppy": 1 }
+  },
+  {
+    "id": "brugse_zot",
+    "name": "Brugse Zot Blond",
+    "brewery": "De Halve Maan",
+    "style": "Belgian Blond Ale",
+    "abv": 6.0,
+    "color": "#E6B544",
+    "colorName": "Goudblond",
+    "description": "Toegankelijk, fris blond bier uit Brugge met een fruitige toets en zachte bitterheid.",
+    "flavorProfile": { "bitter": 2, "sweet": 2, "sour": 0, "fruity": 3, "malty": 2, "hoppy": 2 }
+  },
+  {
+    "id": "tripel_karmeliet",
+    "name": "Tripel Karmeliet",
+    "brewery": "Brouwerij Bosteels",
+    "style": "Tripel",
+    "abv": 8.4,
+    "color": "#E1AE3F",
+    "colorName": "Goudblond",
+    "description": "Romige tripel gebrouwen met tarwe, haver en gerst: citrus, vanille en kruiden.",
+    "flavorProfile": { "bitter": 2, "sweet": 3, "sour": 1, "fruity": 4, "malty": 3, "hoppy": 2 }
+  }
+]

@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function beerExists(beerId) {
+      return exists(/databases/$(database)/documents/beers/$(beerId));
+    }
+
+    function validRating(rating) {
+      return rating == null || (rating is int && rating >= 1 && rating <= 5);
+    }
+
+    function validNote(note) {
+      return note is string && note.size() <= 500;
+    }
+
+    // Bierdataset: alleen lezen. Seeden gebeurt met het admin-script (scripts/seed-beers).
+    match /beers/{beerId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /users/{userId}/favorites/{beerId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && beerExists(beerId)
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt == request.time;
+    }
+
+    match /users/{userId}/tastings/{tastingId} {
+      allow read, delete: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(
+             ['beerId', 'beerName', 'beerStyle', 'rating', 'note', 'tastedAt'])
+        && request.resource.data.beerId is string
+        && beerExists(request.resource.data.beerId)
+        && request.resource.data.beerName is string
+        && request.resource.data.beerStyle is string
+        && validRating(request.resource.data.rating)
+        && validNote(request.resource.data.note)
+        && request.resource.data.tastedAt == request.time;
+
+      // Bewerken: alleen score en notitie.
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'note'])
+        && validRating(request.resource.data.rating)
+        && validNote(request.resource.data.note);
+    }
+  }
+}

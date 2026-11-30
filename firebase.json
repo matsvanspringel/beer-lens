@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "beerlens-z07vu",
+          "appId": "1:384474845559:android:977bf7d0a7cc6c106f5172",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "beerlens-z07vu",
+          "configurations": {
+            "android": "1:384474845559:android:977bf7d0a7cc6c106f5172"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
