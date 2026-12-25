@@ -19,7 +19,7 @@ Het patroon volgt workshop 3 van de cursus (handshake met `sessionId`), maar **a
 | `RequestReady` | `sessionId` als ruwe string (geen JSON) | Bij nieuwe sessie: alles resetten. Antwoord met `ready`. Flutter herhaalt dit elke seconde tot het antwoord binnen is. |
 | `ShowBeer` | `{ sessionId, beer: { id, name, brewery, style, abv, color, colorName, flavorProfile: { bitter, sweet, sour, fruity, malty, hoppy } }, isFavorite, tasted, latestRating }` | Info-kaart vullen boven het etiket, 3D-smaakprofiel opbouwen (elke as 0–5), knoppen in juiste staat zetten. `latestRating` kan `null` zijn. |
 | `BeerNotFound` | `{ sessionId, beerId }` | Melding "Onbekend bier" tonen. |
-| `ActionResult` | `{ sessionId, action: "favorite"\|"rate"\|"tasted", beerId, ok, message, isFavorite?, rating? }` | Pas nu de UI aanpassen (hartje, sterren, vinkje). Bij `ok: false` de oude staat houden en `message` tonen. |
+| `ActionResult` | `{ sessionId, action: "favorite"\|"rate"\|"tasted", beerId, ok, message, isFavorite?, rating? }` | Pas nu de UI aanpassen (hartje, sterren, vinkje). Bij `ok: false` de oude staat houden en `message` tonen. Kan ook ongevraagd komen (`action: "rate"`) nadat de gebruiker het notitieformulier heeft bewaard: zet dan de sterren op `rating` en het vinkje aan. |
 | `ClearSession` | `sessionId` als ruwe string | Lopend werk stoppen en de kaart leegmaken. |
 
 ## Unity → Flutter
@@ -30,8 +30,9 @@ Het patroon volgt workshop 3 van de cursus (handshake met `sessionId`), maar **a
 | `scanned` | `beerId` | `On Target Found` van een image target. Gebruik `ObserverBehaviour.TargetName` als `beerId`. |
 | `lost` | `beerId` | `On Target Lost`. |
 | `favorite` | `beerId`, `value` (bool) | Tik op het hartje: de gewenste nieuwe staat. |
-| `rate` | `beerId`, `rating` (int 1–5), `note` (string, mag leeg) | Tik op een ster. |
+| `rate` | `beerId`, `rating` (int 1–5) | Tik op een ster. Geen notitie: typen in AR is onhandig. |
 | `tasted` | `beerId` | Tik op "Geproefd". |
+| `note` | `beerId` | Tik op de knop "Notitie". Flutter opent het notitieformulier over de AR-view. |
 | `error` | `message` | Iets misgegaan in Unity. |
 
 Voorbeeld: `{"type":"scanned","sessionId":"1732960000000000","beerId":"duvel"}`
@@ -44,6 +45,18 @@ Voorbeeld: `{"type":"scanned","sessionId":"1732960000000000","beerId":"duvel"}`
 4. Gebruiker tikt op het hartje → Unity → `favorite { beerId, value: true }`; tikken blokkeren tot het resultaat binnen is.
 5. Flutter schrijft `users/{uid}/favorites/{beerId}` → `ActionResult { action: "favorite", ok: true, isFavorite: true }` en toont een snackbar.
 6. Terug-knop → Flutter → `ClearSession(sessionId)`.
+
+## Proefnotities binnen één scansessie
+
+Een scansessie = één bezoek aan de scanpagina (één `sessionId`). Per bier maakt Flutter in een sessie hoogstens **één** proefnotitie aan:
+
+- Eerste `rate` of `tasted` → nieuwe notitie in `users/{uid}/tastings`.
+- Volgende `rate` in dezelfde sessie → alleen de score van die notitie wordt bijgewerkt (3 → 4 sterren geeft dus geen tweede notitie).
+- `tasted` als er al een sessienotitie is → niets nieuws, gewoon `ok: true`.
+- `note` → het formulier bewerkt de sessienotitie als die er is, anders maakt het een nieuwe aan (die vanaf dan de sessienotitie is).
+
+Een nieuwe sessie (scanner opnieuw openen) begint een nieuwe notitie: zo kan je hetzelfde bier op een andere dag opnieuw loggen.
+Flutter voert AR-acties één voor één uit, dus snelle tikken geven geen dubbele notities. Unity blokkeert tikken nog steeds tot het `ActionResult` binnen is.
 
 ## Unity-instellingen (uit de cursus)
 

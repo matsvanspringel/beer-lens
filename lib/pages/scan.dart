@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../services/camera_permission.dart';
 import 'ar_scan.dart';
 
 /// Introductie van de scanner. De Unity-view opent pas na de knop,
@@ -8,14 +9,26 @@ import 'ar_scan.dart';
 class ScanPage extends StatelessWidget {
   const ScanPage({super.key});
 
-  void _openScanner(BuildContext context) {
+  Future<void> _openScanner(BuildContext context) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Scannen werkt op een Android-toestel.')),
       );
       return;
     }
-    Navigator.of(
+    final granted = await requestCameraPermission();
+    if (!context.mounted) return;
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Geen cameratoegang. Geef die in de instellingen van je toestel.',
+          ),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const ArScanPage()));
   }

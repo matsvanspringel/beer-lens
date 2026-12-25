@@ -1,0 +1,1 @@
+C:\Users\matsv\Documents\School\academiejaar_26-27\semester1\mobileAR\flutter\beer-lens\unity\BeerLensAR\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\build\intermediates\cxx\RelWithDebInfo\145w315n\obj\arm64-v8a

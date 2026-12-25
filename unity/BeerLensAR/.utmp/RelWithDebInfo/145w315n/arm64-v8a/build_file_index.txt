@@ -1,0 +1,2 @@
+C:\Users\matsv\Documents\School\academiejaar_26-27\semester1\mobileAR\flutter\beer-lens\unity\BeerLensAR\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\src\main\cpp\CMakeLists.txt
+C:\Users\matsv\Documents\School\academiejaar_26-27\semester1\mobileAR\flutter\beer-lens\unity\BeerLensAR\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\src\main\cpp\GameActivity\CMakeLists.txt

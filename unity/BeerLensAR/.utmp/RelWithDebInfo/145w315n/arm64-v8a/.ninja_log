@@ -1,0 +1,10 @@
+# ninja log v5
+64	4864	8196674214264313	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	b33d28673d06a544
+84	4901	8196674214218635	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	5782d3184c1642da
+26	4927	8196674215054276	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	94b54d1f9c6720ac
+134	4932	8196674215216382	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	7425fc487bd199fe
+1	5111	8196674216978842	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	e5dc6f0d21aef16c
+112	5682	8196674222873353	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	5cdff13e07652b58
+190	5687	8196674223006158	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	7cea8b6a830f1a0
+45	5952	8196674225489890	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	167a94f90352eb3b
+5953	6390	8196674230013697	C:/Users/matsv/Documents/School/academiejaar_26-27/semester1/mobileAR/flutter/beer-lens/unity/BeerLensAR/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/RelWithDebInfo/145w315n/obj/arm64-v8a/libgame.so	c4cd0c6810c432bd

@@ -23,6 +23,7 @@ lib/
   services/      AuthService (Firebase Authentication)
   pages/         login, bierlijst, detail, scan + AR, favorieten, logboek + formulier, profiel
   widgets/       BeerTile, FlavorBars, RatingStars
+docs/unity-setup.md    stappenplan Unity/Vuforia-project + export naar Flutter
 docs/unity-bridge.md   berichtenprotocol tussen Flutter en Unity
 firestore.rules        security rules (deploy: firebase deploy --only firestore)
 scripts/seed-beers/    dataset met 10 bieren + seed-script

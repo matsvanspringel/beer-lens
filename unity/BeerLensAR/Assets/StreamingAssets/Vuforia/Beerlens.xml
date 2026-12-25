@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QCARConfig>
+  <Tracking>
+    <ImageTarget name="brugse_zot" size="5.000000 2.916667" />
+    <ImageTarget name="chimay_blauw" size="5.000000 2.975000" />
+    <ImageTarget name="duvel" size="5.000000 3.710562" />
+    <ImageTarget name="kwak" size="5.000000 4.781182" />
+    <ImageTarget name="la_chouffe" size="5.000000 3.600000" />
+    <ImageTarget name="leffe_blond" size="5.000000 4.283333" />
+    <ImageTarget name="orval" size="5.000000 2.935153" />
+    <ImageTarget name="rochefort_10" size="5.000000 3.960573" />
+    <ImageTarget name="tripel_karmeliet" size="5.000000 4.766667" />
+    <ImageTarget name="westmalle_tripel" size="5.000000 5.000000" />
+  </Tracking>
+</QCARConfig>

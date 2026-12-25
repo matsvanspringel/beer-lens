@@ -10,6 +10,7 @@ import '../widgets/rating_stars.dart';
 /// - [beer] gegeven: nieuwe notitie voor dat bier.
 /// - [tasting] gegeven: bestaande notitie bewerken.
 /// - geen van beide: de gebruiker kiest zelf een bier.
+/// Na het opslaan sluit de pagina met het id van de notitie als resultaat.
 class TastingFormPage extends StatefulWidget {
   const TastingFormPage({super.key, this.beer, this.tasting});
 
@@ -139,21 +140,20 @@ class _TastingFormPageState extends State<TastingFormPage> {
     setState(() => _isSaving = true);
     final note = _noteController.text.trim();
     try {
+      final String id;
       if (_isEditing) {
-        await _repository.updateTasting(
-          widget.tasting!.id,
-          rating: _rating,
-          note: note,
-        );
+        id = widget.tasting!.id;
+        await _repository.updateTasting(id, rating: _rating, note: note);
       } else {
         final beer = widget.beer ?? beers.firstWhere((b) => b.id == _beerId);
-        await _repository.addTasting(beer, rating: _rating, note: note);
+        id = await _repository.addTasting(beer, rating: _rating, note: note);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Proefnotitie bewaard.')));
-      Navigator.of(context).pop();
+      // Het id gaat terug naar de AR-scanner, die zo de sessienotitie kent.
+      Navigator.of(context).pop(id);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
