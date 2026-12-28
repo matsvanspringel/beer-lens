@@ -17,7 +17,7 @@ Het patroon volgt workshop 3 van de cursus (handshake met `sessionId`), maar **a
 | Methode | Inhoud | Wat Unity doet |
 |---|---|---|
 | `RequestReady` | `sessionId` als ruwe string (geen JSON) | Bij nieuwe sessie: alles resetten. Antwoord met `ready`. Flutter herhaalt dit elke seconde tot het antwoord binnen is. |
-| `ShowBeer` | `{ sessionId, beer: { id, name, brewery, style, abv, color, colorName, flavorProfile: { bitter, sweet, sour, fruity, malty, hoppy } }, isFavorite, tasted, latestRating }` | Info-kaart vullen boven het etiket, 3D-smaakprofiel opbouwen (elke as 0–5), knoppen in juiste staat zetten. `latestRating` kan `null` zijn. |
+| `ShowBeer` | `{ sessionId, beer: { id, name, brewery, style, abv, color, colorName, flavorProfile: { bitter, sweet, sour, fruity, malty, hoppy } }, isFavorite, tasted, latestRating }` | Pop-up vullen, 3D-smaakprofiel opbouwen (elke as 0–5), knoppen in juiste staat zetten. `latestRating` kan `null` zijn. |
 | `BeerNotFound` | `{ sessionId, beerId }` | Melding "Onbekend bier" tonen. |
 | `ActionResult` | `{ sessionId, action: "favorite"\|"rate"\|"tasted", beerId, ok, message, isFavorite?, rating? }` | Pas nu de UI aanpassen (hartje, sterren, vinkje). Bij `ok: false` de oude staat houden en `message` tonen. Kan ook ongevraagd komen (`action: "rate"`) nadat de gebruiker het notitieformulier heeft bewaard: zet dan de sterren op `rating` en het vinkje aan. |
 | `ClearSession` | `sessionId` als ruwe string | Lopend werk stoppen en de kaart leegmaken. |
@@ -27,8 +27,8 @@ Het patroon volgt workshop 3 van de cursus (handshake met `sessionId`), maar **a
 | `type` | Extra velden | Wanneer |
 |---|---|---|
 | `ready` | – | Antwoord op `RequestReady`. |
-| `scanned` | `beerId` | `On Target Found` van een image target. Gebruik `ObserverBehaviour.TargetName` als `beerId`. |
-| `lost` | `beerId` | `On Target Lost`. |
+| `scanned` | `beerId` | Etiket herkend terwijl er geen pop-up open is. Gebruik `ObserverBehaviour.TargetName` als `beerId`. |
+| `closed` | `beerId` | De gebruiker sluit de pop-up met het kruisje. Een etiket dat uit beeld gaat, wordt niet gemeld: de pop-up blijft staan. |
 | `favorite` | `beerId`, `value` (bool) | Tik op het hartje: de gewenste nieuwe staat. |
 | `rate` | `beerId`, `rating` (int 1–5) | Tik op een ster. Geen notitie: typen in AR is onhandig. |
 | `tasted` | `beerId` | Tik op "Geproefd". |

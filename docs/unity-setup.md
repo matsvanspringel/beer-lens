@@ -161,7 +161,8 @@ Eisen van Vuforia:
    - File: de foto van het etiket
    - Width: de **echte breedte van de geüploade afbeelding in meter**. Is de foto bijgesneden, dan is dat de breedte van het bijgesneden stuk, niet van het hele etiket. Meet ze met een lat op de fles of op je afdruk: 8 cm wordt `0.08`.
      - Geef **alle targets dezelfde width**. Kies één waarde die het dichtst bij de echte maten ligt, bv. `0.08` als de etiketten tussen 7 en 9 cm breed zijn. Er is maar één AR-inhoud, en die moet op elk bier even groot uitkomen. De maten in D4 gaan uit van `0.08`.
-     - In de cursus staat dat je `5` kan nemen omdat echte maten "heel klein lijken in Unity". Kies je dat, dan worden alle eenheden in de scene 5/0.08 = 62,5 keer groter. Zet dan de **Scale van `BeerContent` op (62.5, 62.5, 62.5)**. Alles eronder schaalt mee, dus de maten in D4 blijven gelijk. De echte breedte is wel beter voor de tracking van Vuforia.
+     - In de cursus staat dat je `5` kan nemen. **Doe dat hier niet:** Vuforia combineert de camera met de bewegingssensoren en rekent in echte meters. Met `5` denkt het dat het etiket 5 meter breed is. *BeerLens → Bouw scene* zet zulke waarden automatisch om naar `0.08` in `Beerlens.xml` (de verhouding blijft gelijk).
+     - Gebruik een **foto van het etiket dat nu op de fles zit**, minstens 500 pixels breed. Een oud ontwerp van internet wordt traag en onstabiel herkend.
    - Name: **exact het id uit de tabel in A5**, bv. `westmalle_tripel`. Kleine letters en underscores. Een typfout = "Onbekend etiket" in de app.
 3. Herlaad de pagina tot de status **Active** is. Kijk naar de **sterren**: mik op 4 of 5, 3 is het minimum.
    - Met *Show Features* zie je de gele herkenningspunten.
@@ -193,7 +194,7 @@ Een etiket toevoegen of vervangen? Dan download en importeer je de database opni
       ```
    4. Bewaar met Ctrl+S en ga terug naar Unity. Na het compileren mag de Console geen rode fouten tonen. De foutmelding eronder spreekt nog over "ARMv7 and ARM64". Die tekst mag blijven staan.
 
-> **Snelle weg: D2 tot en met D5 zijn al gebeurd.** De vier scripts staan in `Assets/Scripts`, en het menu
+> **Snelle weg: D2 tot en met D5 zijn al gebeurd.** De vijf scripts staan in `Assets/Scripts`, en het menu
 > ***BeerLens → Bouw scene*** (`Assets/Editor/BeerLensSceneBuilder.cs`) maakt alle image targets uit de
 > Vuforia-database, `FlutterBridge` en `BeerContent` aan en koppelt de velden. Ga meteen naar **D6**.
 >
@@ -201,14 +202,15 @@ Een etiket toevoegen of vervangen? Dan download en importeer je de database opni
 > targets, `FlutterBridge` en `BeerContent`, dus handmatige aanpassingen daaraan gaan verloren. Pas maten en posities
 > daarom aan in de bouwer. De maten daar wijken wat af van D4. D2 tot en met D5 blijven staan als uitleg.
 
-### D2. De vier scripts
-Maak de map `Assets/Scripts` met de vier scripts hieronder. Wat doen ze?
+### D2. De vijf scripts
+Maak de map `Assets/Scripts` met de vijf scripts hieronder. Wat doen ze?
 
 | Script | Hangt aan | Taak |
 |---|---|---|
 | `BeerLensBridge.cs` | `FlutterBridge` | Berichten van en naar Flutter, info tonen, knoppen bedienen, tikken detecteren |
 | `BeerTarget.cs` | elk ImageTarget | Meldt aan de bridge wanneer het etiket gevonden of verloren is |
 | `FlavorChart.cs` | `FlavorChart` | Zes 3D-staven die meegroeien met het smaakprofiel |
+| `ScreenCard.cs` | `BeerContent` | Zet de info als pop-up vast voor de camera |
 | `ArButton.cs` | elke 3D-knop | Zegt welke knop het is (favoriet, ster 1–5, geproefd, notitie) |
 
 #### `Assets/Scripts/BeerTarget.cs`
@@ -228,6 +230,8 @@ public class BeerTarget : MonoBehaviour
 
     public string BeerId => observer.TargetName;
 
+    public bool IsTracked => observer.TargetStatus.Status == Status.TRACKED;
+
     void Awake()
     {
         observer = GetComponent<ObserverBehaviour>();
@@ -239,16 +243,10 @@ public class BeerTarget : MonoBehaviour
 
     void OnStatusChanged(ObserverBehaviour behaviour, TargetStatus status)
     {
-        if (status.Status == Status.TRACKED)
-        {
-            // Ook als een ander etiket ondertussen de inhoud had overgenomen.
-            if (!bridge.IsCurrent(this)) bridge.TargetFound(this);
-        }
-        else if (status.Status != Status.EXTENDED_TRACKED)
-        {
-            // EXTENDED_TRACKED = even uit beeld, positie nog bekend: laten staan.
-            bridge.TargetLost(this);
-        }
+        // Alleen TRACKED telt als gezien: bij EXTENDED_TRACKED is het etiket uit
+        // beeld en schat Vuforia enkel nog waar het was.
+        if (status.Status == Status.TRACKED) bridge.TargetFound(this);
+        else bridge.TargetLost(this);
     }
 }
 ```
@@ -258,7 +256,7 @@ public class BeerTarget : MonoBehaviour
 ```csharp
 using UnityEngine;
 
-public enum ArButtonKind { Favorite, Star, Tasted, Note }
+public enum ArButtonKind { Favorite, Star, Tasted, Note, Close }
 
 /// Een 3D-knop in AR. Heeft een Collider nodig (BoxCollider).
 public class ArButton : MonoBehaviour
@@ -284,7 +282,7 @@ using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 
-/// 3D-smaakprofiel: zes staven die uit het etiket omhoog groeien.
+/// 3D-smaakprofiel: zes staven die naast elkaar omhoog groeien.
 /// Volgorde = FlavorProfile.axes in Flutter.
 public class FlavorChart : MonoBehaviour
 {
@@ -296,13 +294,15 @@ public class FlavorChart : MonoBehaviour
     [Tooltip("6 teksten met de waarde (optioneel)")]
     [SerializeField] TMP_Text[] valueLabels = new TMP_Text[6];
     [Tooltip("Hoogte van een staaf met waarde 5")]
-    [SerializeField] float maxHeight = 0.06f;
+    [SerializeField] float maxHeight = 0.036f;
     [SerializeField] float growSpeed = 6f;
 
     readonly float[] targetHeights = new float[6];
     const float MinHeight = 0.002f;
+    const float BaseZ = -0.007f;
 
-    public void Show(JObject profile, Color color)
+    /// [restart]: laat de staven opnieuw vanaf nul groeien (nieuw bier).
+    public void Show(JObject profile, Color color, bool restart)
     {
         for (int i = 0; i < Axes.Length; i++)
         {
@@ -311,7 +311,7 @@ public class FlavorChart : MonoBehaviour
             if (valueLabels[i] != null) valueLabels[i].text = value.ToString();
             var r = bars[i].GetComponent<Renderer>();
             if (r != null) r.material.color = color;
-            SetHeight(bars[i], MinHeight); // opnieuw laten groeien
+            if (restart) SetHeight(bars[i], MinHeight);
         }
     }
 
@@ -320,19 +320,59 @@ public class FlavorChart : MonoBehaviour
         for (int i = 0; i < bars.Length; i++)
         {
             if (bars[i] == null) continue;
-            float h = Mathf.Lerp(bars[i].localScale.y, targetHeights[i],
+            float h = Mathf.Lerp(bars[i].localScale.z, targetHeights[i],
                                  Time.deltaTime * growSpeed);
             SetHeight(bars[i], h);
         }
     }
 
-    // De staaf groeit vanaf het etiket (y = 0) naar de kijker toe.
+    // De staaf groeit naar boven (z), vanaf de onderrand van de grafiek.
     static void SetHeight(Transform bar, float h)
     {
         var s = bar.localScale;
-        bar.localScale = new Vector3(s.x, h, s.z);
+        bar.localScale = new Vector3(s.x, s.y, h);
         var p = bar.localPosition;
-        bar.localPosition = new Vector3(p.x, h / 2f, p.z);
+        bar.localPosition = new Vector3(p.x, p.y, BaseZ + h / 2f);
+    }
+}
+```
+
+#### `Assets/Scripts/ScreenCard.cs`
+
+```csharp
+using UnityEngine;
+
+/// Hangt aan BeerContent. Zet de info als pop-up vast voor de camera, zodat ze
+/// stil op het scherm staat, los van de beweging van de fles of de gsm.
+/// BeerContent moet een kind van de ARCamera zijn (de scenebouwer doet dat).
+public class ScreenCard : MonoBehaviour
+{
+    [SerializeField] Camera arCamera;
+    [Tooltip("Afstand tot de camera, in meter")]
+    [SerializeField] float distance = 0.3f;
+    [Tooltip("Breedte en hoogte van de kaart, in meter")]
+    [SerializeField] Vector2 size = new(0.116f, 0.154f);
+    [Tooltip("Deel van het camerabeeld dat de kaart hoogstens vult")]
+    [SerializeField, Range(0.3f, 1f)] float fill = 0.92f;
+
+    void OnEnable()
+    {
+        transform.localPosition = new Vector3(0, 0, distance);
+        // De inhoud ligt in het XZ-vlak: y wijst naar de kijker, z is boven.
+        transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+        Fit();
+    }
+
+    // Vuforia past het camerabeeld aan bij het starten en bij draaien.
+    void LateUpdate() => Fit();
+
+    void Fit()
+    {
+        var projection = arCamera.projectionMatrix;
+        float viewWidth = 2f * distance / projection.m00;
+        float viewHeight = 2f * distance / projection.m11;
+        transform.localScale = Vector3.one *
+            (fill * Mathf.Min(viewWidth / size.x, viewHeight / size.y));
     }
 }
 ```
@@ -357,8 +397,10 @@ public class BeerLensBridge : MonoBehaviour
 {
     [Header("Scene")]
     [SerializeField] Camera arCamera;
-    [Tooltip("BeerContent: wordt bij elke scan onder het gevonden target gehangen")]
+    [Tooltip("BeerContent: de pop-up met de info")]
     [SerializeField] GameObject content;
+    [Tooltip("Zo lang moet een weggeklikt etiket uit beeld zijn voor het opnieuw opent")]
+    [SerializeField] float reopenSeconds = 2f;
     [SerializeField] FlavorChart flavorChart;
 
     [Header("Teksten")]
@@ -371,6 +413,7 @@ public class BeerLensBridge : MonoBehaviour
     [SerializeField] ArButton favoriteButton;
     [SerializeField] ArButton tastedButton;
     [SerializeField] ArButton noteButton;
+    [SerializeField] ArButton closeButton;
     [SerializeField] ArButton[] starButtons = new ArButton[5];
 
     [Header("Kleuren")]
@@ -382,8 +425,11 @@ public class BeerLensBridge : MonoBehaviour
     [SerializeField] bool simulateFlutterInEditor = true;
 
     string sessionId = "";
-    BeerTarget currentTarget;
-    string shownBeerId;
+    BeerTarget visibleTarget; // etiket dat nu in beeld is
+    string cardBeerId;        // bier van de open pop-up (null = dicht)
+    string shownBeerId;       // zelfde bier, maar pas als de gegevens er zijn
+    string dismissedBeerId;   // net weggeklikt: niet meteen opnieuw openen
+    float dismissedLostAt = -1f; // -1 = dat etiket is nog in beeld
     bool isFavorite, tasted, busy;
     int rating;
     float busySince;
@@ -424,8 +470,10 @@ public class BeerLensBridge : MonoBehaviour
         }
         Emit("ready");
         // Hangt er al een etiket in beeld? Meteen melden aan de nieuwe sessie.
-        if (currentTarget != null)
-            Emit("scanned", new JObject { ["beerId"] = currentTarget.BeerId });
+        if (cardBeerId != null)
+            Emit("scanned", new JObject { ["beerId"] = cardBeerId });
+        else if (visibleTarget != null && visibleTarget.IsTracked)
+            OpenCard(visibleTarget.BeerId);
     }
 
     [Preserve]
@@ -435,8 +483,9 @@ public class BeerLensBridge : MonoBehaviour
         if ((string)data["sessionId"] != sessionId) return;
         var beer = data["beer"] as JObject;
         string id = (string)beer?["id"];
-        if (id == null || currentTarget == null || currentTarget.BeerId != id) return;
+        if (id == null || cardBeerId != id) return;
 
+        bool isNewBeer = shownBeerId != id;
         shownBeerId = id;
         nameLabel.text = (string)beer["name"];
         breweryLabel.text = (string)beer["brewery"];
@@ -447,7 +496,7 @@ public class BeerLensBridge : MonoBehaviour
         if (!ColorUtility.TryParseHtmlString((string)beer["color"] ?? "", out Color color))
             color = onColor;
         flavorChart.gameObject.SetActive(true);
-        flavorChart.Show(beer["flavorProfile"] as JObject, color);
+        flavorChart.Show(beer["flavorProfile"] as JObject, color, isNewBeer);
 
         isFavorite = (bool?)data["isFavorite"] ?? false;
         tasted = (bool?)data["tasted"] ?? false;
@@ -462,6 +511,7 @@ public class BeerLensBridge : MonoBehaviour
     {
         var data = JObject.Parse(json);
         if ((string)data["sessionId"] != sessionId) return;
+        if (cardBeerId == null || (string)data["beerId"] != cardBeerId) return;
         shownBeerId = null;
         nameLabel.text = "Onbekend bier";
         breweryLabel.text = "";
@@ -507,33 +557,61 @@ public class BeerLensBridge : MonoBehaviour
 
     // ---------- Tracking (vanuit BeerTarget) ----------
 
-    public bool IsCurrent(BeerTarget target) => currentTarget == target;
-
     public void TargetFound(BeerTarget target)
     {
-        currentTarget = target;
-        content.transform.SetParent(target.transform, false);
-        content.SetActive(true);
+        visibleTarget = target;
+        if (cardBeerId != null) return; // de open pop-up blijft staan
 
-        if (shownBeerId != target.BeerId)
+        if (target.BeerId == dismissedBeerId)
         {
-            shownBeerId = null;
-            nameLabel.text = "Laden...";
-            breweryLabel.text = "";
-            detailsLabel.text = "";
-            statusLabel.text = "";
-            flavorChart.gameObject.SetActive(false);
-            UpdateButtons();
+            bool wasAway = dismissedLostAt >= 0f
+                        && Time.realtimeSinceStartup - dismissedLostAt >= reopenSeconds;
+            dismissedLostAt = -1f;
+            if (!wasAway) return;
         }
-        Emit("scanned", new JObject { ["beerId"] = target.BeerId });
+        OpenCard(target.BeerId);
     }
 
     public void TargetLost(BeerTarget target)
     {
-        if (target != currentTarget) return; // ander etiket is al actief
-        currentTarget = null;
+        if (visibleTarget == target) visibleTarget = null;
+        if (target.BeerId == dismissedBeerId && dismissedLostAt < 0f)
+            dismissedLostAt = Time.realtimeSinceStartup;
+    }
+
+    // ---------- Pop-up ----------
+
+    void OpenCard(string beerId)
+    {
+        cardBeerId = beerId;
+        shownBeerId = dismissedBeerId = null;
+        busy = false;
+        nameLabel.text = "Laden...";
+        breweryLabel.text = "";
+        detailsLabel.text = "";
+        statusLabel.text = "";
+        flavorChart.gameObject.SetActive(false);
+        content.SetActive(true);
+        UpdateButtons();
+        Emit("scanned", new JObject { ["beerId"] = beerId });
+    }
+
+    /// Kruisje: sluit de pop-up. Hetzelfde etiket opent pas opnieuw als het even
+    /// uit beeld was, anders kwam de pop-up meteen terug.
+    public void CloseCard()
+    {
+        if (cardBeerId == null) return;
+        string closed = cardBeerId;
+        cardBeerId = shownBeerId = null;
+        busy = false;
         content.SetActive(false);
-        Emit("lost", new JObject { ["beerId"] = target.BeerId });
+        dismissedBeerId = closed;
+        bool stillVisible = visibleTarget != null && visibleTarget.BeerId == closed;
+        dismissedLostAt = stillVisible ? -1f : Time.realtimeSinceStartup;
+        Emit("closed", new JObject { ["beerId"] = closed });
+
+        // Houd je intussen een ander bier voor de camera? Toon dat dan.
+        if (visibleTarget != null && !stillVisible) OpenCard(visibleTarget.BeerId);
     }
 
     // ---------- Tikken ----------
@@ -546,11 +624,16 @@ public class BeerLensBridge : MonoBehaviour
             busy = false;
             statusLabel.text = "Geen antwoord, probeer opnieuw";
         }
-        if (busy || currentTarget == null || shownBeerId == null) return;
-        if (!TryGetTap(out Vector2 point)) return;
+        if (cardBeerId == null || !TryGetTap(out Vector2 point)) return;
         if (!Physics.Raycast(arCamera.ScreenPointToRay(point), out RaycastHit hit)) return;
         var button = hit.collider.GetComponentInParent<ArButton>();
         if (button == null) return;
+        if (button.kind == ArButtonKind.Close)
+        {
+            CloseCard(); // kan altijd, ook tijdens het laden of bewaren
+            return;
+        }
+        if (busy || shownBeerId == null) return;
 
         var beerId = new JObject { ["beerId"] = shownBeerId };
         switch (button.kind)
@@ -618,7 +701,8 @@ public class BeerLensBridge : MonoBehaviour
 
     void ResetExperience()
     {
-        shownBeerId = null;
+        content.SetActive(false);
+        cardBeerId = shownBeerId = dismissedBeerId = null;
         busy = false;
         isFavorite = tasted = false;
         rating = 0;
@@ -627,7 +711,7 @@ public class BeerLensBridge : MonoBehaviour
         detailsLabel.text = "";
         statusLabel.text = "";
         UpdateButtons();
-        // currentTarget blijft: het etiket kan nog in beeld zijn.
+        // visibleTarget blijft: het etiket kan nog in beeld zijn.
     }
 
 #if UNITY_EDITOR
@@ -692,6 +776,10 @@ Herhaal dit **voor elk van de 10 bieren**:
 Leg de targets in de Scene-view naast elkaar, zodat je ze apart kan selecteren. Hun positie maakt voor Vuforia niet uit.
 
 ### D4. De bridge en de AR-inhoud bouwen
+> De bouwer wijkt hier af van de beschrijving hieronder: `BeerContent` is een pop-up die als kind van de ARCamera
+> stil op het scherm staat (**Screen Card** erop), met een kruisje (`CloseButton`) om ze te sluiten. De staven groeien
+> omhoog in plaats van naar de kijker. Gebruik dus *BeerLens → Bouw scene* in plaats van dit met de hand te bouwen.
+
 Maak eerst de bridge: een **leeg GameObject in de root** met de naam **`FlutterBridge`**, exact zo geschreven. Voeg de component **Beer Lens Bridge** toe.
 
 Bouw daarna de inhoud **één keer**, als kind van het eerste target (`duvel`), zodat je ziet hoe ze op het etiket ligt. Tijdens het scannen hangt het script ze onder het etiket dat in beeld is.
@@ -746,11 +834,11 @@ Praktische tips:
 ### D6. Testen in de Editor (met webcam)
 Zet in FlutterBridge **Simulate Flutter In Editor** aan. Druk op Play en houd een etiket voor de webcam (afgedrukt of op je gsm-scherm).
 
-- [ ] De inhoud verschijnt op het etiket en het smaakprofiel groeit.
+- [ ] De inhoud verschijnt als pop-up die stil op het scherm staat, en het smaakprofiel groeit.
 - [ ] De Console toont `Naar Flutter: {"type":"scanned",...,"beerId":"duvel"}` met **het juiste id**.
 - [ ] Klik op de knoppen: favoriet wordt rood, sterren kleuren tot je klik, Geproefd wordt goud. De Console toont `favorite`, `rate` en `tasted`.
-- [ ] Etiket weg: de inhoud verdwijnt en de Console toont `lost`.
-- [ ] Ander etiket: de inhoud springt naar dat etiket met het juiste id.
+- [ ] Etiket weg: de pop-up blijft staan. Klik op het kruisje: ze sluit en de Console toont `closed`.
+- [ ] Ander etiket: sluit eerst de pop-up en scan dan. De pop-up opent met het juiste id.
 
 De namen en waarden in deze test zijn nepdata. In de app komen ze uit Firestore.
 

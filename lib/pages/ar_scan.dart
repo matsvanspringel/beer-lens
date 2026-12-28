@@ -48,6 +48,9 @@ class _ArScanPageState extends State<ArScanPage> {
   bool _ended = false;
   bool _noteFormOpen = false;
   Beer? _currentBeer;
+
+  /// Bier van de open pop-up in AR (null = gesloten).
+  String? _openBeerId;
   String _status = 'Unity wordt gestart...';
 
   @override
@@ -89,8 +92,12 @@ class _ArScanPageState extends State<ArScanPage> {
         });
       case 'scanned':
         if (beerId != null) _onScanned(beerId);
-      case 'lost':
-        setState(() => _status = 'Etiket uit beeld.');
+      case 'closed':
+        _openBeerId = null;
+        setState(() {
+          _currentBeer = null;
+          _status = 'Richt je camera op een etiket.';
+        });
       case 'favorite':
         if (beerId != null) _onFavorite(beerId, event['value'] == true);
       case 'rate':
@@ -106,10 +113,11 @@ class _ArScanPageState extends State<ArScanPage> {
   }
 
   Future<void> _onScanned(String beerId) async {
+    _openBeerId = beerId;
     setState(() => _status = 'Etiket herkend, gegevens ophalen...');
     try {
       final beer = _beerCache[beerId] ?? await _beerRepository.getBeer(beerId);
-      if (!mounted || _ended) return;
+      if (!mounted || _ended || _openBeerId != beerId) return;
       if (beer == null) {
         _send('BeerNotFound', {'beerId': beerId});
         setState(() => _status = 'Onbekend etiket ($beerId).');
@@ -119,7 +127,7 @@ class _ArScanPageState extends State<ArScanPage> {
       final isFavoriteFuture = _favoriteRepository.isFavorite(beerId);
       final latest = await _tastingRepository.latestForBeer(beerId);
       final isFavorite = await isFavoriteFuture;
-      if (!mounted || _ended) return;
+      if (!mounted || _ended || _openBeerId != beerId) return;
       _send('ShowBeer', {
         'beer': beer.toUnityMap(),
         'isFavorite': isFavorite,
@@ -131,7 +139,7 @@ class _ArScanPageState extends State<ArScanPage> {
         _status = '${beer.name} gevonden.';
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _openBeerId != beerId) return;
       _send('BeerNotFound', {'beerId': beerId});
       setState(
         () => _status = 'Kon het bier niet ophalen. Controleer je verbinding.',

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum ArButtonKind { Favorite, Star, Tasted, Note }
+public enum ArButtonKind { Favorite, Star, Tasted, Note, Close }
 
 /// Een 3D-knop in AR. Heeft een Collider nodig (BoxCollider).
 public class ArButton : MonoBehaviour

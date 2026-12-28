@@ -12,6 +12,8 @@ public class BeerTarget : MonoBehaviour
 
     public string BeerId => observer.TargetName;
 
+    public bool IsTracked => observer.TargetStatus.Status == Status.TRACKED;
+
     void Awake()
     {
         observer = GetComponent<ObserverBehaviour>();
@@ -23,15 +25,9 @@ public class BeerTarget : MonoBehaviour
 
     void OnStatusChanged(ObserverBehaviour behaviour, TargetStatus status)
     {
-        if (status.Status == Status.TRACKED)
-        {
-            // Ook als een ander etiket ondertussen de inhoud had overgenomen.
-            if (!bridge.IsCurrent(this)) bridge.TargetFound(this);
-        }
-        else if (status.Status != Status.EXTENDED_TRACKED)
-        {
-            // EXTENDED_TRACKED = even uit beeld, positie nog bekend: laten staan.
-            bridge.TargetLost(this);
-        }
+        // Alleen TRACKED telt als gezien: bij EXTENDED_TRACKED is het etiket uit
+        // beeld en schat Vuforia enkel nog waar het was.
+        if (status.Status == Status.TRACKED) bridge.TargetFound(this);
+        else bridge.TargetLost(this);
     }
 }

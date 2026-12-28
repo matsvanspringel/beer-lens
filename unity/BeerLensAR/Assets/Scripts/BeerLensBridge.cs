@@ -15,8 +15,10 @@ public class BeerLensBridge : MonoBehaviour
 {
     [Header("Scene")]
     [SerializeField] Camera arCamera;
-    [Tooltip("BeerContent: wordt bij elke scan onder het gevonden target gehangen")]
+    [Tooltip("BeerContent: de pop-up met de info")]
     [SerializeField] GameObject content;
+    [Tooltip("Zo lang moet een weggeklikt etiket uit beeld zijn voor het opnieuw opent")]
+    [SerializeField] float reopenSeconds = 2f;
     [SerializeField] FlavorChart flavorChart;
 
     [Header("Teksten")]
@@ -29,6 +31,7 @@ public class BeerLensBridge : MonoBehaviour
     [SerializeField] ArButton favoriteButton;
     [SerializeField] ArButton tastedButton;
     [SerializeField] ArButton noteButton;
+    [SerializeField] ArButton closeButton;
     [SerializeField] ArButton[] starButtons = new ArButton[5];
 
     [Header("Kleuren")]
@@ -40,8 +43,11 @@ public class BeerLensBridge : MonoBehaviour
     [SerializeField] bool simulateFlutterInEditor = true;
 
     string sessionId = "";
-    BeerTarget currentTarget;
-    string shownBeerId;
+    BeerTarget visibleTarget; // etiket dat nu in beeld is
+    string cardBeerId;        // bier van de open pop-up (null = dicht)
+    string shownBeerId;       // zelfde bier, maar pas als de gegevens er zijn
+    string dismissedBeerId;   // net weggeklikt: niet meteen opnieuw openen
+    float dismissedLostAt = -1f; // -1 = dat etiket is nog in beeld
     bool isFavorite, tasted, busy;
     int rating;
     float busySince;
@@ -82,8 +88,10 @@ public class BeerLensBridge : MonoBehaviour
         }
         Emit("ready");
         // Hangt er al een etiket in beeld? Meteen melden aan de nieuwe sessie.
-        if (currentTarget != null)
-            Emit("scanned", new JObject { ["beerId"] = currentTarget.BeerId });
+        if (cardBeerId != null)
+            Emit("scanned", new JObject { ["beerId"] = cardBeerId });
+        else if (visibleTarget != null && visibleTarget.IsTracked)
+            OpenCard(visibleTarget.BeerId);
     }
 
     [Preserve]
@@ -93,8 +101,9 @@ public class BeerLensBridge : MonoBehaviour
         if ((string)data["sessionId"] != sessionId) return;
         var beer = data["beer"] as JObject;
         string id = (string)beer?["id"];
-        if (id == null || currentTarget == null || currentTarget.BeerId != id) return;
+        if (id == null || cardBeerId != id) return;
 
+        bool isNewBeer = shownBeerId != id;
         shownBeerId = id;
         nameLabel.text = (string)beer["name"];
         breweryLabel.text = (string)beer["brewery"];
@@ -105,7 +114,7 @@ public class BeerLensBridge : MonoBehaviour
         if (!ColorUtility.TryParseHtmlString((string)beer["color"] ?? "", out Color color))
             color = onColor;
         flavorChart.gameObject.SetActive(true);
-        flavorChart.Show(beer["flavorProfile"] as JObject, color);
+        flavorChart.Show(beer["flavorProfile"] as JObject, color, isNewBeer);
 
         isFavorite = (bool?)data["isFavorite"] ?? false;
         tasted = (bool?)data["tasted"] ?? false;
@@ -120,6 +129,7 @@ public class BeerLensBridge : MonoBehaviour
     {
         var data = JObject.Parse(json);
         if ((string)data["sessionId"] != sessionId) return;
+        if (cardBeerId == null || (string)data["beerId"] != cardBeerId) return;
         shownBeerId = null;
         nameLabel.text = "Onbekend bier";
         breweryLabel.text = "";
@@ -165,33 +175,61 @@ public class BeerLensBridge : MonoBehaviour
 
     // ---------- Tracking (vanuit BeerTarget) ----------
 
-    public bool IsCurrent(BeerTarget target) => currentTarget == target;
-
     public void TargetFound(BeerTarget target)
     {
-        currentTarget = target;
-        content.transform.SetParent(target.transform, false);
-        content.SetActive(true);
+        visibleTarget = target;
+        if (cardBeerId != null) return; // de open pop-up blijft staan
 
-        if (shownBeerId != target.BeerId)
+        if (target.BeerId == dismissedBeerId)
         {
-            shownBeerId = null;
-            nameLabel.text = "Laden...";
-            breweryLabel.text = "";
-            detailsLabel.text = "";
-            statusLabel.text = "";
-            flavorChart.gameObject.SetActive(false);
-            UpdateButtons();
+            bool wasAway = dismissedLostAt >= 0f
+                        && Time.realtimeSinceStartup - dismissedLostAt >= reopenSeconds;
+            dismissedLostAt = -1f;
+            if (!wasAway) return;
         }
-        Emit("scanned", new JObject { ["beerId"] = target.BeerId });
+        OpenCard(target.BeerId);
     }
 
     public void TargetLost(BeerTarget target)
     {
-        if (target != currentTarget) return; // ander etiket is al actief
-        currentTarget = null;
+        if (visibleTarget == target) visibleTarget = null;
+        if (target.BeerId == dismissedBeerId && dismissedLostAt < 0f)
+            dismissedLostAt = Time.realtimeSinceStartup;
+    }
+
+    // ---------- Pop-up ----------
+
+    void OpenCard(string beerId)
+    {
+        cardBeerId = beerId;
+        shownBeerId = dismissedBeerId = null;
+        busy = false;
+        nameLabel.text = "Laden...";
+        breweryLabel.text = "";
+        detailsLabel.text = "";
+        statusLabel.text = "";
+        flavorChart.gameObject.SetActive(false);
+        content.SetActive(true);
+        UpdateButtons();
+        Emit("scanned", new JObject { ["beerId"] = beerId });
+    }
+
+    /// Kruisje: sluit de pop-up. Hetzelfde etiket opent pas opnieuw als het even
+    /// uit beeld was, anders kwam de pop-up meteen terug.
+    public void CloseCard()
+    {
+        if (cardBeerId == null) return;
+        string closed = cardBeerId;
+        cardBeerId = shownBeerId = null;
+        busy = false;
         content.SetActive(false);
-        Emit("lost", new JObject { ["beerId"] = target.BeerId });
+        dismissedBeerId = closed;
+        bool stillVisible = visibleTarget != null && visibleTarget.BeerId == closed;
+        dismissedLostAt = stillVisible ? -1f : Time.realtimeSinceStartup;
+        Emit("closed", new JObject { ["beerId"] = closed });
+
+        // Houd je intussen een ander bier voor de camera? Toon dat dan.
+        if (visibleTarget != null && !stillVisible) OpenCard(visibleTarget.BeerId);
     }
 
     // ---------- Tikken ----------
@@ -204,11 +242,16 @@ public class BeerLensBridge : MonoBehaviour
             busy = false;
             statusLabel.text = "Geen antwoord, probeer opnieuw";
         }
-        if (busy || currentTarget == null || shownBeerId == null) return;
-        if (!TryGetTap(out Vector2 point)) return;
+        if (cardBeerId == null || !TryGetTap(out Vector2 point)) return;
         if (!Physics.Raycast(arCamera.ScreenPointToRay(point), out RaycastHit hit)) return;
         var button = hit.collider.GetComponentInParent<ArButton>();
         if (button == null) return;
+        if (button.kind == ArButtonKind.Close)
+        {
+            CloseCard(); // kan altijd, ook tijdens het laden of bewaren
+            return;
+        }
+        if (busy || shownBeerId == null) return;
 
         var beerId = new JObject { ["beerId"] = shownBeerId };
         switch (button.kind)
@@ -276,7 +319,8 @@ public class BeerLensBridge : MonoBehaviour
 
     void ResetExperience()
     {
-        shownBeerId = null;
+        content.SetActive(false);
+        cardBeerId = shownBeerId = dismissedBeerId = null;
         busy = false;
         isFavorite = tasted = false;
         rating = 0;
@@ -285,7 +329,7 @@ public class BeerLensBridge : MonoBehaviour
         detailsLabel.text = "";
         statusLabel.text = "";
         UpdateButtons();
-        // currentTarget blijft: het etiket kan nog in beeld zijn.
+        // visibleTarget blijft: het etiket kan nog in beeld zijn.
     }
 
 #if UNITY_EDITOR

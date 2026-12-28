@@ -2,7 +2,7 @@ using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 
-/// 3D-smaakprofiel: zes staven die uit het etiket omhoog groeien.
+/// 3D-smaakprofiel: zes staven die naast elkaar omhoog groeien.
 /// Volgorde = FlavorProfile.axes in Flutter.
 public class FlavorChart : MonoBehaviour
 {
@@ -14,13 +14,15 @@ public class FlavorChart : MonoBehaviour
     [Tooltip("6 teksten met de waarde (optioneel)")]
     [SerializeField] TMP_Text[] valueLabels = new TMP_Text[6];
     [Tooltip("Hoogte van een staaf met waarde 5")]
-    [SerializeField] float maxHeight = 0.06f;
+    [SerializeField] float maxHeight = 0.036f;
     [SerializeField] float growSpeed = 6f;
 
     readonly float[] targetHeights = new float[6];
     const float MinHeight = 0.002f;
+    const float BaseZ = -0.007f;
 
-    public void Show(JObject profile, Color color)
+    /// [restart]: laat de staven opnieuw vanaf nul groeien (nieuw bier).
+    public void Show(JObject profile, Color color, bool restart)
     {
         for (int i = 0; i < Axes.Length; i++)
         {
@@ -29,7 +31,7 @@ public class FlavorChart : MonoBehaviour
             if (valueLabels[i] != null) valueLabels[i].text = value.ToString();
             var r = bars[i].GetComponent<Renderer>();
             if (r != null) r.material.color = color;
-            SetHeight(bars[i], MinHeight); // opnieuw laten groeien
+            if (restart) SetHeight(bars[i], MinHeight);
         }
     }
 
@@ -38,18 +40,18 @@ public class FlavorChart : MonoBehaviour
         for (int i = 0; i < bars.Length; i++)
         {
             if (bars[i] == null) continue;
-            float h = Mathf.Lerp(bars[i].localScale.y, targetHeights[i],
+            float h = Mathf.Lerp(bars[i].localScale.z, targetHeights[i],
                                  Time.deltaTime * growSpeed);
             SetHeight(bars[i], h);
         }
     }
 
-    // De staaf groeit vanaf het etiket (y = 0) naar de kijker toe.
+    // De staaf groeit naar boven (z), vanaf de onderrand van de grafiek.
     static void SetHeight(Transform bar, float h)
     {
         var s = bar.localScale;
-        bar.localScale = new Vector3(s.x, h, s.z);
+        bar.localScale = new Vector3(s.x, s.y, h);
         var p = bar.localPosition;
-        bar.localPosition = new Vector3(p.x, h / 2f, p.z);
+        bar.localPosition = new Vector3(p.x, p.y, BaseZ + h / 2f);
     }
 }

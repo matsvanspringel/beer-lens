@@ -18,8 +18,8 @@ public static class BeerLensSceneBuilder
     const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
     const string TmpPackage = "Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage";
 
-    /// Alle maten hieronder gelden voor een etiket van 0,08 breed. BeerContent
-    /// wordt geschaald naar de echte width in de Vuforia-database.
+    /// Breedte van een etiket in meter. Vuforia combineert de camera met de
+    /// bewegingssensoren en heeft daarom echte maten nodig.
     const float DesignWidth = 0.08f;
 
     /// TMP rondt lettergroottes af op 0,05. Daarom grote letters op een kleine schaal.
@@ -60,6 +60,7 @@ public static class BeerLensSceneBuilder
         string xml = Directory.Exists(VuforiaFolder)
             ? Directory.GetFiles(VuforiaFolder, "*.xml").FirstOrDefault() : null;
         if (xml == null) return Fail("Geen Vuforia-database in " + VuforiaFolder + ".", interactive);
+        UseRealSizes(xml);
         var targets = XDocument.Load(xml).Descendants("ImageTarget").Select(e =>
         {
             var size = ((string)e.Attribute("size")).Split(' ')
@@ -93,12 +94,33 @@ public static class BeerLensSceneBuilder
         }
 
         int first = Mathf.Max(0, targets.FindIndex(t => t.name == "duvel"));
-        BuildContent(targetObjects[first].transform, targets[first].width / DesignWidth, bridge, camera);
+        BuildContent(bridge, camera);
 
         EditorSceneManager.MarkSceneDirty(bridgeObject.scene);
         Selection.activeGameObject = targetObjects[first];
         Debug.Log($"BeerLens: {targets.Count} image targets, FlutterBridge en BeerContent gemaakt. Bewaar met Ctrl+S.");
         return true;
+    }
+
+    /// Een database met width 5 (zoals in de cursus) zou 5 meter brede etiketten
+    /// betekenen. De verhouding blijft gelijk, enkel de schaal wordt echt.
+    static void UseRealSizes(string xml)
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var document = XDocument.Load(xml);
+        bool changed = false;
+        foreach (var element in document.Descendants("ImageTarget"))
+        {
+            var size = ((string)element.Attribute("size")).Split(' ').Select(v => float.Parse(v, culture)).ToArray();
+            if (size[0] < 1f) continue;
+            element.SetAttributeValue("size", string.Format(culture, "{0:F6} {1:F6}",
+                DesignWidth, size[1] / size[0] * DesignWidth));
+            changed = true;
+        }
+        if (!changed) return;
+        document.Save(xml);
+        AssetDatabase.ImportAsset(xml);
+        Debug.Log("BeerLens: width van de targets aangepast naar " + DesignWidth.ToString(culture) + " m.");
     }
 
     static bool Fail(string message, bool interactive)
@@ -116,6 +138,8 @@ public static class BeerLensSceneBuilder
             .Select(t => t.gameObject).ToList();
         result.AddRange(Object.FindObjectsByType<BeerLensBridge>(
             FindObjectsInactive.Include, FindObjectsSortMode.None).Select(b => b.gameObject));
+        result.AddRange(Object.FindObjectsByType<ScreenCard>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None).Select(c => c.gameObject));
         return result.Distinct().ToList();
     }
 
@@ -157,50 +181,52 @@ public static class BeerLensSceneBuilder
 
     // ---------- AR-inhoud ----------
 
-    static void BuildContent(Transform parent, float scale, BeerLensBridge bridge, Camera camera)
+    static void BuildContent(BeerLensBridge bridge, Camera camera)
     {
         var panel = LoadOrCreateMaterial("BeerPanel", "Universal Render Pipeline/Unlit", new Color(0.10f, 0.08f, 0.07f));
         var solid = LoadOrCreateMaterial("BeerSolid", "Universal Render Pipeline/Lit", new Color(0.85f, 0.85f, 0.85f));
 
-        var content = Empty("BeerContent", parent, Vector3.zero);
-        content.localScale = Vector3.one * scale;
+        // Kind van de camera: zo kan de pop-up niet verschuiven of trillen.
+        var content = Empty("BeerContent", camera.transform, new Vector3(0, 0, 0.3f));
+        content.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+        Undo.RegisterCreatedObjectUndo(content.gameObject, "BeerContent");
 
-        // Info boven het etiket
-        Panel("InfoPanel", content, new Vector3(0, 0.001f, 0.072f), 0.11f, 0.044f, panel);
-        var nameLabel = Text("NameLabel", content, new Vector3(0, 0.002f, 0.084f), 0.104f, 0.014f, "Naam", Color.white, true);
-        var brewery = Text("BreweryLabel", content, new Vector3(0, 0.002f, 0.070f), 0.104f, 0.009f, "Brouwerij", Color.white);
-        var details = Text("DetailsLabel", content, new Vector3(0, 0.002f, 0.059f), 0.104f, 0.009f, "Stijl", Color.white);
+        // Achtergrond van de pop-up, met bovenaan de info en het kruisje
+        Panel("Background", content, Vector3.zero, 0.116f, 0.154f, panel);
+        var nameLabel = Text("NameLabel", content, new Vector3(-0.008f, 0.001f, 0.064f), 0.086f, 0.014f, "Naam", Color.white, true);
+        var brewery = Text("BreweryLabel", content, new Vector3(0, 0.001f, 0.051f), 0.104f, 0.009f, "Brouwerij", Color.white);
+        var details = Text("DetailsLabel", content, new Vector3(0, 0.001f, 0.041f), 0.104f, 0.009f, "Stijl", Color.white);
+        var close = Button("CloseButton", content, new Vector3(0.047f, 0, 0.066f), 0.015f, 0.015f, "X", ArButtonKind.Close, 0, solid);
 
-        // 3D-smaakprofiel op het etiket
+        // 3D-smaakprofiel
         var chart = Empty("FlavorChart", content, Vector3.zero);
-        Panel("ChartPanel", chart, new Vector3(0, 0.001f, -0.017f), 0.10f, 0.017f, panel);
         var bars = new Object[6];
         var values = new Object[6];
         for (int i = 0; i < 6; i++)
         {
             float x = (i - 2.5f) * 0.016f;
-            bars[i] = Cube("Bar_" + FlavorChart.Axes[i], chart, new Vector3(x, 0.001f, 0),
-                new Vector3(0.010f, 0.002f, 0.010f), solid);
+            bars[i] = Cube("Bar_" + FlavorChart.Axes[i], chart, new Vector3(x, 0.003f, -0.006f),
+                new Vector3(0.010f, 0.006f, 0.002f), solid);
             Text("Label_" + FlavorChart.Axes[i], chart, new Vector3(x, 0.002f, -0.013f), 0.0155f, 0.006f, AxisLabels[i], Color.white);
             values[i] = Text("Value_" + FlavorChart.Axes[i], chart, new Vector3(x, 0.002f, -0.021f), 0.0155f, 0.007f, "0", Color.white, true);
         }
         var flavorChart = chart.gameObject.AddComponent<FlavorChart>();
         Set(flavorChart, ("bars", bars), ("valueLabels", values));
 
-        // Knoppen onder het etiket
+        // Knoppen
         var buttons = Empty("Buttons", content, Vector3.zero);
         var stars = new Object[5];
         for (int i = 0; i < 5; i++)
-            stars[i] = Button("Star" + (i + 1), buttons, new Vector3((i - 2) * 0.020f, 0, -0.052f),
+            stars[i] = Button("Star" + (i + 1), buttons, new Vector3((i - 2) * 0.020f, 0, -0.037f),
                 0.017f, 0.014f, (i + 1).ToString(), ArButtonKind.Star, i + 1, solid);
-        var favorite = Button("FavoriteButton", buttons, new Vector3(-0.036f, 0, -0.070f), 0.034f, 0.014f, "Favoriet", ArButtonKind.Favorite, 0, solid);
-        var tasted = Button("TastedButton", buttons, new Vector3(0, 0, -0.070f), 0.034f, 0.014f, "Geproefd", ArButtonKind.Tasted, 0, solid);
-        var note = Button("NoteButton", buttons, new Vector3(0.036f, 0, -0.070f), 0.034f, 0.014f, "Notitie", ArButtonKind.Note, 0, solid);
+        var favorite = Button("FavoriteButton", buttons, new Vector3(-0.036f, 0, -0.054f), 0.034f, 0.014f, "Favoriet", ArButtonKind.Favorite, 0, solid);
+        var tasted = Button("TastedButton", buttons, new Vector3(0, 0, -0.054f), 0.034f, 0.014f, "Geproefd", ArButtonKind.Tasted, 0, solid);
+        var note = Button("NoteButton", buttons, new Vector3(0.036f, 0, -0.054f), 0.034f, 0.014f, "Notitie", ArButtonKind.Note, 0, solid);
 
-        Panel("StatusPanel", content, new Vector3(0, 0.001f, -0.086f), 0.11f, 0.012f, panel);
-        var status = Text("StatusLabel", content, new Vector3(0, 0.002f, -0.086f), 0.104f, 0.009f, "Status", Color.white);
+        var status = Text("StatusLabel", content, new Vector3(0, 0.001f, -0.069f), 0.104f, 0.009f, "Status", Color.white);
 
-        Set(bridge, ("arCamera", camera), ("content", content.gameObject), ("flavorChart", flavorChart),
+        Set(content.gameObject.AddComponent<ScreenCard>(), ("arCamera", camera));
+        Set(bridge, ("arCamera", camera), ("content", content.gameObject), ("closeButton", close), ("flavorChart", flavorChart),
             ("nameLabel", nameLabel), ("breweryLabel", brewery), ("detailsLabel", details), ("statusLabel", status),
             ("favoriteButton", favorite), ("tastedButton", tasted), ("noteButton", note), ("starButtons", stars));
     }
@@ -245,7 +271,11 @@ public static class BeerLensSceneBuilder
         go.transform.SetParent(parent, false);
         go.transform.localPosition = position;
         go.transform.localScale = size;
-        go.GetComponent<Renderer>().sharedMaterial = material;
+        var renderer = go.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        // Schaduwen geven donkere vlekken op de staven.
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
         return go.transform;
     }
 
